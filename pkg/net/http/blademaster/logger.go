@@ -2,7 +2,9 @@ package blademaster
 
 import (
 	"fmt"
+	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"kratos/pkg/ecode"
@@ -77,7 +79,7 @@ func Logger() HandlerFunc {
 			log.KVString("ip", c.RemoteIP()),
 			// log.KVString("user", caller),
 			log.KVString("path", path),
-			log.KVString("params", params.Encode()),
+			log.KVString("params", maskSensitiveParams(params).Encode()),
 			log.KVInt("ret", cerr.Code()),
 			log.KVString("msg", cerr.Message()),
 			log.KVString("stack", fmt.Sprintf("%+v", err)),
@@ -93,4 +95,30 @@ func Logger() HandlerFunc {
 			log.KVString("root_err_stack", rootStack),
 		)
 	}
+}
+
+// maskSensitiveParams returns a copy of params with token-like values masked.
+func maskSensitiveParams(params url.Values) url.Values {
+	masked := make(url.Values, len(params))
+	for key, values := range params {
+		copiedValues := append([]string(nil), values...)
+		lowerKey := strings.ToLower(key)
+		if strings.Contains(lowerKey, "token") {
+			for i, value := range copiedValues {
+				copiedValues[i] = maskToken(value)
+			}
+		}
+		masked[key] = copiedValues
+	}
+	return masked
+}
+
+// maskToken keeps a short prefix and suffix so logs can still distinguish tokens.
+func maskToken(token string) string {
+	runes := []rune(token)
+	const visible = 4 // 首尾4个字符
+	if len(runes) <= visible*2 {
+		return "***"
+	}
+	return string(runes[:visible]) + "***" + string(runes[len(runes)-visible:])
 }
