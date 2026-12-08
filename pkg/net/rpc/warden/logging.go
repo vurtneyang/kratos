@@ -175,7 +175,7 @@ func serverLogging(logFlag int8) grpc.UnaryServerInterceptor {
 			// cause root error
 			rootErr := errors.Cause(err)
 			if rootErr != nil {
-				logFields = append(logFields, log.KVString("root_error", rootErr.Error()), log.KVString("root_error_stack",  fmt.Sprintf("%+v", rootErr)))
+				logFields = append(logFields, log.KVString("root_error", rootErr.Error()), log.KVString("root_error_stack", fmt.Sprintf("%+v", rootErr)))
 			}
 
 		}
@@ -197,7 +197,7 @@ func maskGRPCArgs(args string) string {
 func maskGRPCToken(token string) string {
 	runes := []rune(token)
 	if len(runes) <= 8 {
-		return "**"
+		return "xxxxx"
 	}
-	return string(runes[:4]) + "**" + string(runes[len(runes)-4:])
+	return string(runes[:4]) + "xxxxx" + string(runes[len(runes)-4:])
 }
