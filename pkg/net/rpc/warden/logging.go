@@ -3,7 +3,9 @@ package warden
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/pkg/errors"
@@ -14,6 +16,8 @@ import (
 	"kratos/pkg/log"
 	"kratos/pkg/net/metadata"
 )
+
+var grpcTokenArgPattern = regexp.MustCompile(`(^|[^a-zA-Z0-9_])("?)(role_token|token)("?\s*:\s*")(([^"\\]|\\.)*)(")`)
 
 // Warden Log Flag
 const (
@@ -109,7 +113,7 @@ func clientLogging(dialOptions ...grpc.DialOption) grpc.UnaryClientInterceptor {
 		}
 		if logFlag&LogFlagDisableArgs == 0 {
 			// TODO: it will panic if someone remove String method from protobuf message struct that auto generate from protoc.
-			logFields = append(logFields, log.KVString("args", req.(fmt.Stringer).String()))
+			logFields = append(logFields, log.KVString("args", maskGRPCArgs(req.(fmt.Stringer).String())))
 		}
 		if err != nil {
 			logFields = append(logFields, log.KVString("error", err.Error()), log.KVString("stack", fmt.Sprintf("%+v", err)))
@@ -164,7 +168,7 @@ func serverLogging(logFlag int8) grpc.UnaryServerInterceptor {
 		}
 		if logFlag&LogFlagDisableArgs == 0 {
 			// TODO: it will panic if someone remove String method from protobuf message struct that auto generate from protoc.
-			logFields = append(logFields, log.KVString("args", req.(fmt.Stringer).String()))
+			logFields = append(logFields, log.KVString("args", maskGRPCArgs(req.(fmt.Stringer).String())))
 		}
 		if err != nil {
 			logFields = append(logFields, log.KVString("error", err.Error()), log.KVString("stack", fmt.Sprintf("%+v", err)))
@@ -172,11 +176,34 @@ func serverLogging(logFlag int8) grpc.UnaryServerInterceptor {
 			// cause root error
 			rootErr := errors.Cause(err)
 			if rootErr != nil {
-				logFields = append(logFields, log.KVString("root_error", rootErr.Error()), log.KVString("root_error_stack",  fmt.Sprintf("%+v", rootErr)))
+				logFields = append(logFields, log.KVString("root_error", rootErr.Error()), log.KVString("root_error_stack", fmt.Sprintf("%+v", rootErr)))
 			}
 
 		}
 		logFn(code, duration)(ctx, logFields...)
 		return resp, err
 	}
+}
+
+func maskGRPCArgs(args string) string {
+	// 绝大多数情况下 不包含token
+	if !strings.Contains(args, "token") {
+		return args
+	}
+
+	return grpcTokenArgPattern.ReplaceAllStringFunc(args, func(match string) string {
+		parts := grpcTokenArgPattern.FindStringSubmatch(match)
+		if len(parts) != 8 {
+			return match
+		}
+		return parts[1] + parts[2] + parts[3] + parts[4] + maskGRPCToken(parts[5]) + parts[7]
+	})
+}
+
+func maskGRPCToken(token string) string {
+	runes := []rune(token)
+	if len(runes) <= 8 {
+		return "xxxxx"
+	}
+	return string(runes[:4]) + "xxxxx" + string(runes[len(runes)-4:])
 }
