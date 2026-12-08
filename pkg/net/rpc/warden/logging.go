@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/pkg/errors"
@@ -185,6 +186,11 @@ func serverLogging(logFlag int8) grpc.UnaryServerInterceptor {
 }
 
 func maskGRPCArgs(args string) string {
+	// 绝大多数情况下 不包含token
+	if !strings.Contains(args, "token") {
+		return args
+	}
+
 	return grpcTokenArgPattern.ReplaceAllStringFunc(args, func(match string) string {
 		parts := grpcTokenArgPattern.FindStringSubmatch(match)
 		if len(parts) != 8 {
