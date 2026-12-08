@@ -16,7 +16,7 @@ import (
 	"kratos/pkg/net/metadata"
 )
 
-var grpcTokenArgPattern = regexp.MustCompile(`(^|[^a-zA-Z0-9_])("?)(role_token|token)("?\s*:\s*")([^"]*)(")`)
+var grpcTokenArgPattern = regexp.MustCompile(`(^|[^a-zA-Z0-9_])("?)(role_token|token)("?\s*:\s*")(([^"\\]|\\.)*)(")`)
 
 // Warden Log Flag
 const (
@@ -187,10 +187,10 @@ func serverLogging(logFlag int8) grpc.UnaryServerInterceptor {
 func maskGRPCArgs(args string) string {
 	return grpcTokenArgPattern.ReplaceAllStringFunc(args, func(match string) string {
 		parts := grpcTokenArgPattern.FindStringSubmatch(match)
-		if len(parts) != 7 {
+		if len(parts) != 8 {
 			return match
 		}
-		return parts[1] + parts[2] + parts[3] + parts[4] + maskGRPCToken(parts[5]) + parts[6]
+		return parts[1] + parts[2] + parts[3] + parts[4] + maskGRPCToken(parts[5]) + parts[7]
 	})
 }
 
