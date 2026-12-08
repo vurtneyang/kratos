@@ -118,7 +118,7 @@ func maskToken(token string) string {
 	runes := []rune(token)
 	const visible = 4 // 首尾4个字符
 	if len(runes) <= visible*2 {
-		return "xxx"
+		return "xxxxx"
 	}
-	return string(runes[:visible]) + "xxx" + string(runes[len(runes)-visible:])
+	return string(runes[:visible]) + "xxxxx" + string(runes[len(runes)-visible:])
 }
