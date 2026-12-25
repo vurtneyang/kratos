@@ -128,6 +128,21 @@ func (t *bm) generateImports(file *descriptor.FileDescriptorProto) {
 	t.P()
 	t.P(`	bm "kratos/pkg/net/http/blademaster"`)
 	t.P(`	"kratos/pkg/net/http/blademaster/binding"`)
+	hasMultipart := false
+	for _, service := range file.Service {
+		for _, method := range service.Method {
+			if !t.ShouldGenForMethod(file, service, method) {
+				continue
+			}
+			comments, _ := t.Reg.MethodComments(file, service, method)
+			if tag.GetTagValue("multipart", tag.GetTagsInComment(comments.Leading)) != "" {
+				hasMultipart = true
+			}
+		}
+	}
+	if hasMultipart {
+		t.P(`	"kratos/pkg/ecode"`)
+	}
 
 	comments, err := t.Reg.FileComments(file)
 	if err != nil {
@@ -271,6 +286,10 @@ func (t *bm) generateBMRoute(
 		t.P(`		return`)
 		t.P(`	}`)
 		if multipartStr != "" {
+			t.P(`	if c.Request.MultipartForm == nil {`)
+			t.P(`		c.JSON(nil, ecode.RequestErr)`)
+			t.P(`		return`)
+			t.P(`	}`)
 			t.P(`	files := c.Request.MultipartForm.File["`, multipartStr, `"]`)
 			t.P(`	resp, err := `, svcName, `.`, methName, `(c, files, &p)`)
 		} else if downloadStr != "" {
